@@ -31,6 +31,7 @@ function QuizTest({ state }) {
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [shuffledOptions, setShuffledOptions] = useState([]);
   const [userAnswered, setUserAnswered] = useState({});
+  const [result, setResult] = useState(null);
 
   const fetchQuizData = async () => {
     setLoading(true);
@@ -42,7 +43,6 @@ function QuizTest({ state }) {
       );
       const data = await res.json();
       if (data.results) {
-        // Attach shuffled options to each question (shuffled only once)
         const questionsWithOptions = data.results.map((q) => ({
           ...q,
           shuffledOptions: shuffleArray([
@@ -50,7 +50,6 @@ function QuizTest({ state }) {
             ...q.incorrect_answers,
           ]),
         }));
-
         setQuizData(questionsWithOptions);
       }
     } catch (error) {
@@ -66,10 +65,7 @@ function QuizTest({ state }) {
 
   useEffect(() => {
     if (quizData.length > 0) {
-      // Load pre-shuffled options
       setShuffledOptions(quizData[currentPage - 1].shuffledOptions);
-
-      // Restore previously answered value if available
       setSelectedAnswer(userAnswered[currentPage] || null);
     }
   }, [currentPage, quizData, userAnswered]);
@@ -86,11 +82,8 @@ function QuizTest({ state }) {
     }
   };
 
-  // Handle option select
   const handleOptionChange = (value) => {
     setSelectedAnswer(value);
-
-    // Save answer in userAnswered with currentPage as key
     setUserAnswered((prev) => ({
       ...prev,
       [currentPage]: value,
@@ -99,32 +92,79 @@ function QuizTest({ state }) {
 
   const submitTest = () => {
     let score = 0;
-    quizData.forEach((q, index) => {
-      if (userAnswered[index + 1] === q.correct_answer) {
-        score++;
-      }
+    const details = quizData.map((q, index) => {
+      const userAnswer = userAnswered[index + 1];
+      const isCorrect = userAnswer === q.correct_answer;
+      if (isCorrect) score++;
+      return {
+        question: q.question,
+        correctAnswer: q.correct_answer,
+        yourAnswer: userAnswer || "Not Answered",
+        isCorrect,
+      };
     });
-    alert(`Time's up! You scored ${score} / ${quizData.length}`);
+    setResult({ score, details });
   };
 
   return (
     <div>
-      <Row>
-        <Col span={18}>
-          <div>
-            <Title level={2} style={{ textAlign: "center" }}>
-              {category.category} Quiz
-            </Title>
+      {result ? (
+        <Row>
+          <Col>
+            {/* Show results after submit */}
 
-            {loading ? (
-              <Spin
-                size="large"
-                style={{ display: "block", margin: "50px auto" }}
-              />
-            ) : (
-              quizData.length > 0 && (
+            <Card
+              style={{
+                marginTop: 20,
+                borderRadius: 10,
+                boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
+              }}
+            >
+              <Title level={3}>Your Result</Title>
+              <p>
+                You scored <b>{result.score}</b> / <b>{quizData.length}</b>
+              </p>
+
+              {result.details.map((item, i) => (
+                <div key={i} style={{ marginBottom: "15px" }}>
+                  <p>
+                    <strong>Q{i + 1}:</strong> {item.question}
+                  </p>
+                  <p
+                    style={{
+                      color: item.isCorrect ? "green" : "red",
+                    }}
+                  >
+                    Your Answer: {item.yourAnswer}{" "}
+                    {item.isCorrect ? "✔️ Correct" : "❌ Wrong"}
+                  </p>
+                  {!item.isCorrect && (
+                    <p style={{ color: "blue" }}>
+                      Correct Answer: {item.correctAnswer}
+                    </p>
+                  )}
+                  <hr />
+                </div>
+              ))}
+            </Card>
+          </Col>
+        </Row>
+      ) : (
+        <Row>
+          <Col span={18}>
+            <div>
+              <Title level={2} style={{ textAlign: "center" }}>
+                {category.category} Quiz
+              </Title>
+
+              {loading ? (
+                <Spin
+                  size="large"
+                  style={{ display: "block", margin: "50px auto" }}
+                />
+              ) : quizData.length > 0 && !result ? (
                 <Card
-                  bordered
+                  variant="outlined"
                   style={{
                     borderRadius: 10,
                     boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
@@ -177,55 +217,54 @@ function QuizTest({ state }) {
                     </Col>
                   </Row>
                 </Card>
-              )
-            )}
-          </div>
-        </Col>
-        <Col span={6}>
-          <Timer duration={10} onTimeUp={submitTest} />
+              ) : null}
+            </div>
+          </Col>
+          <Col span={6}>
+            <Timer duration={300} onTimeUp={submitTest} />
 
-          <Title level={4} style={{ textAlign: "center" }}>
-            Questions
-          </Title>
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              gap: "10px",
-              padding: "20px",
-            }}
-          >
-            {quizData.map((_, i) => (
-              <div
-                key={i}
-                style={{
-                  border: "1px solid black",
-                  background: userAnswered[i + 1] ? "#87d068" : "#f4f4f4", // green if answered
-                  width: "40px",
-                  height: "40px",
-                  display: "flex",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  cursor: "pointer",
-                  borderRadius: "50%",
-                  fontWeight: currentPage === i + 1 ? "bold" : "normal",
-                }}
-                onClick={() => setCurrentPage(i + 1)}
-              >
-                {i + 1}
-              </div>
-            ))}
-          </div>
+            <Title level={4} style={{ textAlign: "center" }}>
+              Questions
+            </Title>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                gap: "10px",
+                padding: "20px",
+              }}
+            >
+              {quizData.map((_, i) => (
+                <div
+                  key={i}
+                  style={{
+                    border: "1px solid black",
+                    background: userAnswered[i + 1] ? "#87d068" : "#f4f4f4",
+                    width: "40px",
+                    height: "40px",
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    cursor: "pointer",
+                    borderRadius: "50%",
+                    fontWeight: currentPage === i + 1 ? "bold" : "normal",
+                  }}
+                  onClick={() => setCurrentPage(i + 1)}
+                >
+                  {i + 1}
+                </div>
+              ))}
+            </div>
 
-          {/* Submit Test Button */}
-          <div style={{ textAlign: "center", marginTop: "20px" }}>
-            <Button type="primary" danger onClick={submitTest}>
-              Submit Test
-            </Button>
-          </div>
-        </Col>
-      </Row>
+            <div style={{ textAlign: "center", marginTop: "20px" }}>
+              <Button type="primary" danger onClick={submitTest}>
+                Submit Test
+              </Button>
+            </div>
+          </Col>
+        </Row>
+      )}
     </div>
   );
 }
