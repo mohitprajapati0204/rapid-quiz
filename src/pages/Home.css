@@ -1,0 +1,5 @@
+@media (max-width: 576px) {
+  .no-height-mobile {
+    height: 100% !important;
+  }
+}
